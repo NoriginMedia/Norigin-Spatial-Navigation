@@ -15,6 +15,7 @@ In addition to automatic directional navigation, you can move focus manually fro
 | `navigateByDirection(direction)` | Named export / singleton | Simulate an arrow key. Returns **`Promise<void>`**.            |
 | `getCurrentFocusKey()`           | Named export / singleton | Get the currently focused component's key                      |
 | `doesFocusableExist(focusKey)`   | Named export / singleton | Check if a component is mounted before focusing it             |
+| `reset()`                        | Named export / singleton | Clear active focus state and all saved focus history globally  |
 
 Core **`setFocus`** and **`navigateByDirection`** are asynchronous because the engine may await layout from your `layoutAdapter`. Use **`await`** when something must run after focus or navigation completes. In `useEffect` or other fire-and-forget call sites, **`void setFocus(...)`** is a common way to satisfy linters that flag floating promises.
 
@@ -211,6 +212,35 @@ function restoreFocus(savedKey: string) {
   }
 }
 ```
+
+---
+
+## `reset()`
+
+Clears the current focus state (`getCurrentFocusKey()` becomes `null`) and discards all saved `lastFocusedChildKey` entries across the entire focus tree while keeping the service initialized and all components registered.
+
+Use `reset()` when the application needs to return to its default initial focus behavior instead of restoring previously focused components — for example, when a TV powers off or enters standby, when switching user profiles, or when resetting navigation state for a fresh session.
+
+```typescript
+import {
+  reset,
+  setFocus,
+  ROOT_FOCUS_KEY
+} from '@noriginmedia/norigin-spatial-navigation-core';
+
+// On TV power off / app suspend:
+function onAppSuspend() {
+  reset();
+}
+
+// On TV power on / app resume:
+function onAppResume() {
+  // Starts at the configured default initial focus instead of the last focused item
+  setFocus(ROOT_FOCUS_KEY);
+}
+```
+
+If you only need a single container to forget its remembered child without clearing active focus, use `clearLastFocusedChild(focusKey)` instead.
 
 ---
 
