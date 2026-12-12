@@ -330,6 +330,12 @@ export class SpatialNavigationService {
 
   private scheduler = new Scheduler();
 
+  /**
+   * Monotonically increasing counter bumped on `reset()` so any
+   * in-flight async focus or navigation work started beforehand is discarded.
+   */
+  private resetGeneration = 0;
+
   get options() {
     return {
       shouldFocusDOMNode: this.shouldFocusDOMNode,
@@ -722,18 +728,40 @@ export class SpatialNavigationService {
 
     this.pause = this.pause.bind(this);
     this.resume = this.resume.bind(this);
-    this.setImmediateFocus = this.setFocus.bind(this);
-    this.setFocus = this.scheduler.bind(this.setFocus, this);
+    const originalSetFocus = this.setFocus.bind(this);
+    this.setImmediateFocus = originalSetFocus;
+    this.setFocus = async (
+      focusKey: string,
+      focusDetails: FocusDetails = {}
+    ) => {
+      const generation = this.resetGeneration;
+      this.scheduler.schedulePriority(async () => {
+        if (generation !== this.resetGeneration) {
+          return;
+        }
+        await originalSetFocus(focusKey, focusDetails);
+      });
+    };
     this.updateAllLayouts = this.scheduler.bind(this.updateAllLayouts, this);
-    this.navigateByDirection = this.scheduler.bind(
-      this.navigateByDirection,
-      this
-    );
+    const originalNavigateByDirection = this.navigateByDirection.bind(this);
+    this.navigateByDirection = async (
+      direction: string,
+      focusDetails: FocusDetails = {}
+    ) => {
+      const generation = this.resetGeneration;
+      this.scheduler.schedulePriority(async () => {
+        if (generation !== this.resetGeneration) {
+          return;
+        }
+        await originalNavigateByDirection(direction, focusDetails);
+      });
+    };
     this.addFocusable = this.scheduler.bind(this.addFocusable, this);
     this.removeFocusable = this.scheduler.bind(this.removeFocusable, this);
     this.init = this.init.bind(this);
     this.setThrottle = this.setThrottle.bind(this);
     this.destroy = this.destroy.bind(this);
+    this.reset = this.reset.bind(this);
     this.setKeyMap = this.setKeyMap.bind(this);
     this.getCurrentFocusKey = this.getCurrentFocusKey.bind(this);
     this.doesFocusableExist = this.doesFocusableExist.bind(this);
@@ -874,14 +902,44 @@ export class SpatialNavigationService {
     }
   }
 
+  /**
+   * Resets the current focus state and clears all saved last-focused child keys
+   * across the focus tree so subsequent focus assignment uses the default initial
+   * focus behavior instead of restoring previously focused components.
+   *
+   * Unlike `destroy()`, the service remains initialized with all event listeners,
+   * configuration, and registered focusable components intact.
+   */
+  reset() {
+    this.resetGeneration += 1;
+    this.setFocusDebounced.cancel();
+    this.keyDownEventListenerThrottled?.cancel();
+    this.pressedKeys = {};
+
+    this.log('reset', 'Resetting focus state and clearing saved focus history');
+
+    if (this.visualDebugger) {
+      this.visualDebugger.clear();
+    }
+
+    this.setCurrentFocusedKey(null, {});
+    this.updateParentsHasFocusedChild(null, {});
+
+    forOwn(this.focusableComponents, (component) => {
+      // eslint-disable-next-line no-param-reassign
+      component.lastFocusedChildKey = null;
+    });
+  }
+
   getEventType(keyCode: number | string) {
     return findKey(this.getKeyMap(), (codeList) => codeList.includes(keyCode));
   }
 
   bindEventHandlers() {
     this.keyDownEventListener = (key: Key, event: Event) => {
+      const generation = this.resetGeneration;
       this.scheduler.schedule(async () => {
-        if (this.paused === true) {
+        if (this.paused === true || generation !== this.resetGeneration) {
           return;
         }
 
@@ -1091,6 +1149,7 @@ export class SpatialNavigationService {
     fromParentFocusKey: string,
     focusDetails: FocusDetails
   ) {
+    const generation = this.resetGeneration;
     const isVerticalDirection =
       direction === DIRECTION_DOWN || direction === DIRECTION_UP;
     const isIncrementalDirection =
@@ -1145,6 +1204,10 @@ export class SpatialNavigationService {
         await this.updateLayout(currentComponent.focusKey);
       }
 
+      if (generation !== this.resetGeneration) {
+        return;
+      }
+
       const { layout } = currentComponent;
 
       const currentCutoffCoordinate =
@@ -1171,6 +1234,10 @@ export class SpatialNavigationService {
             )
             .map((component) => this.updateLayout(component.focusKey))
         );
+      }
+
+      if (generation !== this.resetGeneration) {
+        return;
       }
 
       let nextComponent: FocusableComponent | null = null;
@@ -1901,6 +1968,8 @@ export class SpatialNavigationService {
       return;
     }
 
+    const generation = this.resetGeneration;
+
     this.log('setFocus', 'focusKey', focusKey);
 
     /**
@@ -1920,6 +1989,10 @@ export class SpatialNavigationService {
     }
 
     const newFocusKey = await this.getNextFocusKey(focusKey);
+
+    if (generation !== this.resetGeneration) {
+      return;
+    }
 
     if (!newFocusKey) {
       this.log('setFocus', 'Aborted due to missing next focus key');
@@ -2038,6 +2111,7 @@ export const {
   init,
   setThrottle,
   destroy,
+  reset,
   setKeyMap,
   setFocus,
   navigateByDirection,
