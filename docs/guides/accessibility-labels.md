@@ -100,7 +100,11 @@ function ContentRow({ title }: { title: string }) {
 
 ```tsx
 import React, { useEffect, useState } from 'react';
-import { init, setFocus } from '@noriginmedia/norigin-spatial-navigation-core';
+import {
+  destroy,
+  init,
+  setFocus
+} from '@noriginmedia/norigin-spatial-navigation-core';
 import {
   useFocusable,
   FocusContext
@@ -109,6 +113,10 @@ import {
 // The library calls onUtterText with the string to speak; forward it to React.
 
 let onUtter: ((text: string) => void) | null = null;
+
+// init() is ignored while the service is running, so reset it first. Otherwise
+// editing this example would leave the old onUtterText callback in place.
+destroy();
 init({
   debug: false,
   visualDebug: false,

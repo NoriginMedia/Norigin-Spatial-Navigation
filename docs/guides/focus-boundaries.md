@@ -127,9 +127,9 @@ function Modal({ onConfirm, onCancel }: ModalProps) {
 }
 ```
 
-When the modal mounts, it calls `focusSelf()` to claim focus. Because `isFocusBoundary: true`, pressing any arrow key keeps focus inside the modal. When the modal unmounts, `autoRestoreFocus` (enabled by default) returns focus to the previously focused component.
+When the modal mounts, it calls `focusSelf()` to claim focus. Because `isFocusBoundary: true`, pressing any arrow key keeps focus inside the modal. When the modal closes, return focus to the button that opened it with `setFocus`, as the example below does. `autoRestoreFocus` (enabled by default) only hands focus to the modal's parent container, if it has one, not to the trigger.
 
-**Try it live:** open the dialog, then mash the arrow keys — focus is trapped between Confirm/Cancel and can't escape to the trigger behind it. Press Enter to close and focus returns to the button.
+**Try it live:** open the dialog, then mash the arrow keys — focus is trapped between Confirm/Cancel and can't escape to the trigger behind it. Press Enter to close: `App` calls `setFocus('OPEN')` to return focus to the button.
 
 <Sandpack>
 
@@ -306,6 +306,6 @@ When a bounded container unmounts, `autoRestoreFocus: true` (the default) return
 const { ref, focusKey, focusSelf } = useFocusable({
   focusKey: 'MODAL',
   isFocusBoundary: true,
-  autoRestoreFocus: true // focus returns to the trigger button when modal closes
+  autoRestoreFocus: true // focus moves to the parent container when modal closes
 });
 ```
