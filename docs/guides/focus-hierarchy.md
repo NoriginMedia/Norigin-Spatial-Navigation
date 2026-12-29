@@ -68,6 +68,8 @@ const { ref, focusKey } = useFocusable({
 
 Set to `false` to always focus the first child (or `preferredChildFocusKey`) when entering the container.
 
+To clear the current focus state and all saved child focus history across the entire tree (for example on TV power off or session reset), call `reset()`. See [SpatialNavigation API](../api-reference/SpatialNavigation.md#reset).
+
 ## `preferredChildFocusKey`
 
 Specify which child should receive focus by default when this container is first focused:

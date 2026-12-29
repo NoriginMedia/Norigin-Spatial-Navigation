@@ -14,6 +14,7 @@ The `SpatialNavigation` singleton is the core engine of the library. In most Rea
 import {
   init,
   destroy,
+  reset,
   setFocus,
   navigateByDirection,
   pause,
@@ -197,6 +198,59 @@ import { destroy } from '@noriginmedia/norigin-spatial-navigation-core';
 
 // In a test afterEach or app cleanup:
 destroy();
+```
+
+---
+
+## `reset()`
+
+Resets the current focus state and clears all saved `lastFocusedChildKey` entries across the entire focus tree, so the next focus assignment uses the default initial focus behavior (`preferredChildFocusKey`, first child closest to origin, or `forceFocus`) instead of restoring previously focused components.
+
+Specifically, `reset()`:
+
+- Blurs the currently focused component (calling `onUpdateFocus(false)`, `layoutAdapter.blurNode`, and `onBlur`) and clears `getCurrentFocusKey()` to `null`.
+- Clears `hasFocusedChild` state on all tracked ancestor containers (calling `onUpdateHasFocusedChild(false)` and intermediate `onBlur` callbacks).
+- Clears the saved `lastFocusedChildKey` on every registered container across nested subtrees and focus boundaries.
+- Cancels any pending debounced `autoRestoreFocus` timers, resets pressed-key tracking, and discards in-flight asynchronous focus or navigation updates started prior to the reset.
+- Prevents implicit refocusing on remount via `focusOnPresetKey` because the current focus key is cleared.
+
+Unlike `destroy()`, `reset()` keeps the service initialized with all event listeners, configuration (`keyMap`, `throttle`, `rtl`, `onUtterText`, etc.), and registered focusable components intact. Unlike `clearLastFocusedChild(focusKey)`, which only clears saved history for a single container without changing active focus, `reset()` clears both the active focus state and saved focus history globally. Containers with `saveLastFocusedChild: true` continue remembering newly focused children normally after a reset.
+
+```typescript
+reset(): void
+```
+
+### Example: Resetting focus on TV power off / standby
+
+```typescript
+import {
+  reset,
+  setFocus,
+  ROOT_FOCUS_KEY
+} from '@noriginmedia/norigin-spatial-navigation-core';
+// Or from the combined package:
+// import { reset, setFocus, ROOT_FOCUS_KEY } from '@noriginmedia/norigin-spatial-navigation';
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    // TV powered off / app suspended: clear active focus and saved focus history
+    reset();
+  } else {
+    // TV powered back on: start with default initial focus
+    setFocus(ROOT_FOCUS_KEY);
+  }
+});
+```
+
+### Example: Explicit reset on user sign-out or session change
+
+```typescript
+import { reset, setFocus } from '@noriginmedia/norigin-spatial-navigation-core';
+
+function onUserSwitch() {
+  reset();
+  setFocus('HOME_SCREEN');
+}
 ```
 
 ---
